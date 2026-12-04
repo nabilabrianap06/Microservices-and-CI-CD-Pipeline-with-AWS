@@ -21,11 +21,9 @@ const db_connection = mysql.createPool({
 Supplier.create = (newSupplier, result) => {
     db_connection.query("INSERT INTO suppliers SET ?", newSupplier, (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
-        console.log("created supplier: ", {id: res.insertId, ...newSupplier});
         result(null, {id: res.insertId, ...newSupplier});
     });
 };
@@ -33,11 +31,9 @@ Supplier.create = (newSupplier, result) => {
 Supplier.getAll = result => {
     db_connection.query("SELECT * FROM suppliers", (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
-        console.log("suppliers: ", res);
         result(null, res);
     });
 };
@@ -46,12 +42,10 @@ Supplier.getAll = result => {
 Supplier.findById = (supplierId, result) => {
     db_connection.query("SELECT * FROM suppliers WHERE id = ?", [supplierId], (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
         if (res.length) {
-            console.log("found supplier: ", res[0]);
             result(null, res[0]);
             return;
         }
@@ -65,7 +59,6 @@ Supplier.updateById = (id, supplier, result) => {
         [supplier.name, supplier.city, supplier.address, supplier.email, supplier.phone, supplier.state, id],
         (err, res) => {
             if (err) {
-                console.log("error: ", err);
                 result(err, null);
                 return;
             }
@@ -73,7 +66,6 @@ Supplier.updateById = (id, supplier, result) => {
                 result({kind: "not_found"}, null);
                 return;
             }
-            console.log("updated supplier: ", {id: id, ...supplier});
             result(null, {id: id, ...supplier});
         }
     );
@@ -82,7 +74,6 @@ Supplier.updateById = (id, supplier, result) => {
 Supplier.delete = (id, result) => {
     db_connection.query("DELETE FROM suppliers WHERE id = ?", id, (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
@@ -90,7 +81,6 @@ Supplier.delete = (id, result) => {
             result({kind: "not_found"}, null);
             return;
         }
-        console.log("deleted supplier with id: ", id);
         result(null, res);
     });
 };
@@ -98,11 +88,9 @@ Supplier.delete = (id, result) => {
 Supplier.removeAll = result => {
     db_connection.query("DELETE FROM suppliers", (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
-        console.log(`deleted ${res.affectedRows} suppliers`);
         result(null, res);
     });
 };

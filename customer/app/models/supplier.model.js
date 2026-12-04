@@ -21,11 +21,9 @@ const db_connection = mysql.createPool({
 Supplier.getAll = result => {
     db_connection.query("SELECT * FROM suppliers", (err, res) => {
         if (err) {
-            console.log("error: ", err);
             result(err, null);
             return;
         }
-        console.log("suppliers: ", res);
         result(null, res);
     });
 };

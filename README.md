@@ -43,4 +43,36 @@ Run the last two commands in separate terminals. Open `http://localhost:8080/sup
 4. Use separate CodePipeline and CodeDeploy configurations for each service. In the lab, CodeCommit supplied the AppSpec and task definition and ECR supplied the image. Map ECR to `IMAGE1_NAME` and use a pair of target groups for each CodeDeploy blue/green deployment.
 5. Check the pipeline results, the ECS task counts, and both supplier pages. The lab check showed three customer tasks and one employee task running.
 
-The GitHub copy contains source code and templates. The lab pipelines were connected to the original CodeCommit repositories.
+The GitHub copy contains source code and templates. The lab pipelines were connected to the original CodeCommit repositories. To deploy this API version on AWS, build and push the updated employee image, and provide `APP_DB_PASSWORD` through the task configuration using an approved secret source. Keep the API under `/admin/*` so the existing listener rules protect it on both ports.
+
+## Supplier REST API
+
+Use the employee service to make JSON requests. Its local address is `http://localhost:8081/admin/api/suppliers`. On AWS, use the load balancer from the IPv4 address allowed by the admin rules.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| GET | `/admin/api/suppliers` | 200 and a list of suppliers |
+| GET | `/admin/api/suppliers/:id` | 200 and one supplier |
+| POST | `/admin/api/suppliers` | 201, the new supplier, and a Location header |
+| PUT | `/admin/api/suppliers/:id` | 200 and the updated supplier |
+| DELETE | `/admin/api/suppliers/:id` | 204 |
+
+POST and PUT need a JSON body with `name`, `address`, `city`, `state`, `email`, and `phone`. PUT replaces all six fields. An invalid request returns 400, a missing supplier returns 404, and a database error returns 503.
+
+## Testing and logs
+
+With Docker running, build the employee image and run the verification script.
+
+```sh
+docker build -t coffee-employee ./employee
+node scripts/verify-supplier-api.cjs coffee-employee
+```
+
+The script creates an isolated MySQL container, tests the JSON endpoints, restarts the employee container and reads the same row, then stops and starts MySQL to check the API's 503 and recovery. It prints the results and removes the containers and network it created. On AWS, repeat the checks on a dedicated test setup and use the employee task's stream in the `awslogs-capstone` CloudWatch log group. API logs include the request ID, method, route, status, and duration. Request bodies and database credentials stay out of those entries.
+
+## Cleanup after the demo
+
+1. Save the test output and screenshots before changing the deployment. Remove any temporary supplier records from the demo.
+2. Disable automatic triggers for this project's pipelines. Scale the two ECS services to zero and wait for their tasks to stop. Stop the Cloud9 EC2 instance when it is no longer needed.
+3. If the project will not be reopened, remove the project-owned ECS services, load balancer, and target groups. Check the load balancer, ECR image storage, artifacts, and CloudWatch Logs for resources that continue to incur charges.
+4. Keep shared and lab-provided resources in place. If a database belongs only to the project, retain any required data before removing it. End the lab session once the demo and evidence collection are complete.

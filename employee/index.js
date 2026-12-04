@@ -5,6 +5,9 @@ const supplier = require("./app/controller/supplier.controller");
 const app = express();
 const mustacheExpress = require("mustache-express")
 const favicon = require('serve-favicon');
+const supplierApi = require("./app/routes/supplier-api");
+
+app.use("/admin/api", supplierApi);
 
 // parse requests of content-type: application/json
 app.use(bodyParser.json());
