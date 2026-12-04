@@ -60,7 +60,7 @@ Run the last two commands in separate terminals. Open `http://localhost:8080/sup
 ## AWS deployment plan
 
 1. Build both Docker images and push them to separate private ECR repositories named `customer` and `employee`.
-2. Set up two ECS Fargate services in the same cluster. Use port `8080` for both containers. Substitute the AWS account ID and RDS hostname in the task templates. Supply the database user and password through the deployment environment. In an account with Secrets Manager access, inject the password through an ECS secret reference and grant the execution role permission to read that secret.
+2. Set up two ECS Fargate services in the same cluster. Use port `8080` for both containers. In the task templates, substitute the AWS account ID, RDS hostname, and ARN of the Secrets Manager secret that contains the application database password. Grant the task execution role `secretsmanager:GetSecretValue` for that secret. Use the application database user for both services.
 3. Route requests through an Application Load Balancer. Send default traffic to the customer service. Send `/admin` and `/admin/*` to employee only for the approved source IP. Allow the task security group to receive port 8080 from the load balancer security group.
 4. Use separate CodePipeline and CodeDeploy configurations for each service. In the lab, CodeCommit supplied the AppSpec and task definition and ECR supplied the image. Map ECR to `IMAGE1_NAME` and use a pair of target groups for each CodeDeploy blue/green deployment.
 5. Check the pipeline results, the ECS task counts, and both supplier pages. The lab check showed three customer tasks and one employee task running.

@@ -10,6 +10,12 @@
           "value": "<RDS_ENDPOINT>"
         }
       ],
+      "secrets": [
+        {
+          "name": "APP_DB_PASSWORD",
+          "valueFrom": "<DB_PASSWORD_SECRET_ARN>"
+        }
+      ],
       "portMappings": [
         {
           "hostPort": 8080,
