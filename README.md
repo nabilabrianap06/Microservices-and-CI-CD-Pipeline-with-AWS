@@ -13,6 +13,27 @@ This Week 12 cloud computing project splits a coffee supplier directory into two
 
 The application is based on the AWS Academy lab starter code. The application commits were imported from the lab's CodeCommit repository. The deployment templates were copied from the latest deployment revision.
 
+## AWS architecture
+
+```mermaid
+flowchart LR
+    Browser --> ALB[Application Load Balancer]
+    ALB -->|Default route| Customer[Customer target groups and ECS Fargate service]
+    ALB -->|Admin routes from the allowed IP| Employee[Employee target groups and ECS Fargate service]
+    Customer --> RDS[(RDS MySQL)]
+    Employee --> RDS
+    Customer --> Logs[CloudWatch Logs]
+    Employee --> Logs
+    Cloud9[Cloud9 on EC2] --> ECR[Customer and employee ECR repositories]
+    ECR --> Pipelines[Customer and employee CodePipeline pipelines]
+    CodeCommit[CodeCommit deployment templates] --> Pipelines
+    Pipelines --> CodeDeploy[CodeDeploy blue-green deployments]
+    CodeDeploy --> Customer
+    CodeDeploy --> Employee
+```
+
+The last ECS check showed three customer tasks and one employee task running in N. Virginia. The Week 14 images are staged in ECR under `week14-7e78384`. Both passed a read check against the lab RDS database in Cloud9. The ECS rollout is pending a runtime database secret that the task execution role can read.
+
 ## Run with Docker
 
 1. Set up a reachable MySQL database. On an empty instance, run `database/schema.sql` as a database administrator. Create an application user with access to `COFFEE.suppliers`. The application uses the same connection settings for both services.
