@@ -32,7 +32,9 @@ flowchart LR
     CodeDeploy --> Employee
 ```
 
-The last ECS check showed three customer tasks and one employee task running in N. Virginia. The Week 14 images are staged in ECR under `week14-7e78384`. Both passed a read check against the lab RDS database in Cloud9. The ECS rollout is pending a runtime database secret that the task execution role can read.
+The Week 14 release uses revision 6 of both ECS task definitions in N. Virginia. CodeDeploy rolled out the images tagged `week14-7e78384` in the lab's private ECR repositories. Both services use RDS MySQL over TLS.
+
+The lab role could not write to Secrets Manager, Parameter Store, or S3, so the live lab release used a database password supplied directly through the ECS task definitions. The repository templates use Secrets Manager for deployments with that permission. The lab password should be rotated and the lab task definitions moved to secret references before reuse.
 
 ## Run with Docker
 
