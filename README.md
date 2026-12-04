@@ -17,6 +17,7 @@ The application is based on the AWS Academy lab starter code. The application co
 
 1. Set up a reachable MySQL database. On an empty instance, run `database/schema.sql` as a database administrator. Create an application user with access to `COFFEE.suppliers`. The application uses the same connection settings for both services.
 2. Copy `.env.example` to `.env` and enter the database host, user, password, and database name. For a MySQL server running on the Docker Desktop host, use `host.docker.internal` as the host.
+   If your MySQL server requires TLS for password authentication, mount its CA certificate in each container and set `APP_DB_SSL_CA_FILE` to the mounted path. The database hostname must match the certificate.
 3. Build and start the two containers from this directory.
 
 ```sh
@@ -43,7 +44,7 @@ Run the last two commands in separate terminals. Open `http://localhost:8080/sup
 4. Use separate CodePipeline and CodeDeploy configurations for each service. In the lab, CodeCommit supplied the AppSpec and task definition and ECR supplied the image. Map ECR to `IMAGE1_NAME` and use a pair of target groups for each CodeDeploy blue/green deployment.
 5. Check the pipeline results, the ECS task counts, and both supplier pages. The lab check showed three customer tasks and one employee task running.
 
-The GitHub copy contains source code and templates. The lab pipelines were connected to the original CodeCommit repositories. To deploy this API version on AWS, build and push the updated employee image, and provide `APP_DB_PASSWORD` through the task configuration using an approved secret source. Keep the API under `/admin/*` so the existing listener rules protect it on both ports.
+The GitHub copy contains source code and templates. The lab pipelines were connected to the original CodeCommit repositories. To deploy this version, build and push both updated images through the lab's pipelines, one service at a time. Provide `APP_DB_PASSWORD` through the task configuration using an approved secret source. The Docker images include the Amazon RDS CA bundle and verify the certificate and hostname when connecting to an RDS endpoint. Keep the API under `/admin/*` so the existing listener rules protect it on both ports.
 
 ## Supplier REST API
 
@@ -61,14 +62,15 @@ POST and PUT need a JSON body with `name`, `address`, `city`, `state`, `email`, 
 
 ## Testing and logs
 
-With Docker running, build the employee image and run the verification script.
+With Docker running, build the images and run the verification script.
 
 ```sh
 docker build -t coffee-employee ./employee
-node scripts/verify-supplier-api.cjs coffee-employee
+docker build -t coffee-customer ./customer
+node scripts/verify-supplier-api.cjs coffee-employee coffee-customer
 ```
 
-The script creates an isolated MySQL container, tests the JSON endpoints, restarts the employee container and reads the same row, then stops and starts MySQL to check the API's 503 and recovery. It prints the results and removes the containers and network it created. On AWS, repeat the checks on a dedicated test setup and use the employee task's stream in the `awslogs-capstone` CloudWatch log group. API logs include the request ID, method, route, status, and duration. Request bodies and database credentials stay out of those entries.
+The script creates an isolated MySQL container with a test TLS certificate, tests the JSON endpoints, and checks whether the customer page shows the updated row. It restarts the employee container and reads the same row, then stops and starts MySQL to check the API's 503 and recovery. It prints the results and removes the containers, network, and certificate volume it created. On AWS, repeat the checks on a dedicated test setup and use the employee task's stream in the `awslogs-capstone` CloudWatch log group. API logs include the request ID, method, route, status, and duration. Request bodies and database credentials stay out of those entries.
 
 ## Cleanup after the demo
 

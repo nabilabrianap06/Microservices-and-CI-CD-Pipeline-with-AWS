@@ -8,7 +8,10 @@ const runId = randomUUID().slice(0, 8);
 const network = `coffee-test-${runId}`;
 const db = `${network}-db`;
 const app = `${network}-employee`;
+const customer = `${network}-customer`;
+const tlsVolume = `${network}-tls`;
 const image = process.argv[2] || "coffee-employee";
+const customerImage = process.argv[3];
 const password = randomUUID();
 
 function docker(...args) {
@@ -45,14 +48,26 @@ async function waitForRead(base, route = "") {
 
 async function verify() {
     docker("network", "create", network);
+    docker("volume", "create", tlsVolume);
+    docker("run", "--rm", "--mount", `type=volume,src=${tlsVolume},dst=/tls`,
+        "--entrypoint", "sh", "mysql:8.4", "-ec",
+        "openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=mysql " +
+        "-addext subjectAltName=DNS:mysql -keyout /tls/key.pem -out /tls/ca.pem" +
+        " && chown mysql:mysql /tls/key.pem && chmod 600 /tls/key.pem && chmod 644 /tls/ca.pem");
     docker("run", "-d", "--name", db, "--network", network, "--network-alias", "mysql",
         "-e", "MYSQL_DATABASE=COFFEE", "-e", "MYSQL_USER=nodeapp",
         "-e", `MYSQL_PASSWORD=${password}`, "-e", "MYSQL_RANDOM_ROOT_PASSWORD=1",
         "--mount", `type=bind,src=${path.join(root, "database", "schema.sql")},dst=/docker-entrypoint-initdb.d/schema.sql,readonly`,
-        "mysql:8.4");
-    docker("run", "-d", "--name", app, "--network", network, "-p", "127.0.0.1::8080",
+        "--mount", `type=volume,src=${tlsVolume},dst=/tls,readonly`,
+        "mysql:8.4", "--ssl-ca=/tls/ca.pem", "--ssl-cert=/tls/ca.pem", "--ssl-key=/tls/key.pem");
+    const databaseOptions = [
         "-e", "APP_DB_HOST=mysql", "-e", "APP_DB_USER=nodeapp",
-        "-e", `APP_DB_PASSWORD=${password}`, "-e", "APP_DB_NAME=COFFEE", image);
+        "-e", `APP_DB_PASSWORD=${password}`, "-e", "APP_DB_NAME=COFFEE",
+        "-e", "APP_DB_SSL_CA_FILE=/tls/ca.pem",
+        "--mount", `type=volume,src=${tlsVolume},dst=/tls,readonly`
+    ];
+    docker("run", "-d", "--name", app, "--network", network, "-p", "127.0.0.1::8080",
+        ...databaseOptions, image);
     const apiAddress = () => "http://" + docker("port", app, "8080/tcp") + "/admin/api/suppliers";
     let base = apiAddress();
     await waitForRead(base);
@@ -71,6 +86,20 @@ async function verify() {
     const update = await request(base, "PUT", route, { ...payload, name: "Week 14 Updated Supplier" });
     assert.equal(update.status, 200);
     assert.equal(update.data.name, "Week 14 Updated Supplier");
+    if (customerImage) {
+        docker("run", "-d", "--name", customer, "--network", network, "-p", "127.0.0.1::8080",
+            ...databaseOptions, customerImage);
+        const address = "http://" + docker("port", customer, "8080/tcp") + "/suppliers";
+        const deadline = Date.now() + 20_000;
+        let rendered = false;
+        while (!rendered && Date.now() < deadline) {
+            const response = await fetch(address, { signal: AbortSignal.timeout(3000) }).catch(() => null);
+            rendered = response?.status === 200 && (await response.text()).includes(update.data.name);
+            if (!rendered) await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        assert(rendered, "Customer page did not show the updated supplier");
+        console.log(JSON.stringify({ check: "customer_read", status: 200, supplier: update.data.name }));
+    }
     console.log(JSON.stringify({ check: "create_read_update", id: create.data.id,
         create: create.status, update: update.status, stored: update.data }));
 
@@ -118,7 +147,8 @@ verify().catch(error => {
     console.error(error instanceof assert.AssertionError ? error.message : "Verification failed: " + (error.code || error.name));
     process.exitCode = 1;
 }).finally(() => {
-    for (const args of [["rm", "-fv", app, db], ["network", "rm", network]]) {
+    const containers = customerImage ? [app, db, customer] : [app, db];
+    for (const args of [["rm", "-fv", ...containers], ["network", "rm", network], ["volume", "rm", tlsVolume]]) {
         try { docker(...args); } catch { /* A resource may not have been created. */ }
     }
 });
